@@ -54,6 +54,8 @@ public:
         minY = maxY = minZ = maxZ = 0;
 
         ws2812_init();
+        // switch off the LEDs to limit power draw at startup, otherwise my single cell power bank couldn't handle it.
+        off();
     }
 
     ~LedString()
@@ -87,12 +89,20 @@ public:
 
     void paint_string()
     {
+        // to limit the power draw at startup, we apply a delay and cap the brightness
+        constexpr float max_brightness = 0.5f;
+        constexpr uint64_t startup_delay_us = 1000000;
+        const bool lights_enabled = time_us_64() >= startup_delay_us;
+        
         for (int i = 0; i < numLEDs; i++)
         {
             uint8_t r_out, g_out, b_out;
 
+            float brightness = lights_enabled && v_buf[i] > 0.0f
+                ? std::min(v_buf[i], 1.0f) * max_brightness
+                : 0.0f;
             // Convert the "Live" HSV state to RGB just for the hardware
-            hsv_to_rgb(h_buf[i], s_buf[i], v_buf[i], r_out, g_out, b_out);
+            hsv_to_rgb(h_buf[i], s_buf[i], brightness, r_out, g_out, b_out);
 
             uint32_t pixel;
 
